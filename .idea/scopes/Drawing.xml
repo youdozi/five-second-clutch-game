@@ -1,0 +1,3 @@
+<component name="DependencyValidationManager">
+  <scope name="Drawing" pattern="file:js/draw//*" />
+</component>

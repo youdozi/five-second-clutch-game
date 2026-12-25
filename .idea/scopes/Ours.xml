@@ -1,0 +1,3 @@
+<component name="DependencyValidationManager">
+  <scope name="Ours" pattern="!file:docs//*" />
+</component>

@@ -1,0 +1,3 @@
+<component name="DependencyValidationManager">
+  <scope name="Rules" pattern="file:js/core//*||file:js/tasks//*||file:js/bosses//*" />
+</component>

@@ -1,0 +1,3 @@
+<component name="DependencyValidationManager">
+  <scope name="Arithmetic" pattern="file:js/core/plan.js||file:js/core/math.js||file:js/core/random.js||file:js/core/beat.js||file:js/core/board.js||file:js/core/board-csv.js" />
+</component>

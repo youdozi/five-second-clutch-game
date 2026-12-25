@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <title>Five Second Clutch</title>
+    <meta name="description" content="Thirty tiny jobs, five seconds each, and a comeback on your last life." />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+
+    <div id="bar">
+      <button id="calm"></button>
+      <button id="lang"></button>
+      <button id="mute"></button>
+    </div>
+
+    <!-- staff only, opened with Shift+Alt+B: save, clear or bring back the board -->
+    <div id="staff" role="dialog" aria-modal="true" aria-labelledby="staff-question" hidden>
+      <div>
+        <p id="staff-question"></p>
+        <button id="staff-yes"></button>
+        <button id="staff-save"></button>
+        <button id="staff-undo"></button>
+        <button id="staff-no"></button>
+      </div>
+    </div>
+
+    <script type="module" src="js/page/main.js"></script>
+  </body>
+</html>
