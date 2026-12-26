@@ -65,6 +65,8 @@ They showed where a task was unfair and where a trick paid. The game became easi
 
 A steady hand acts 60 times a second whatever the screen shows, as a person can. The simulated player first acted only once per picture. Then it often misses the moment it is waiting for, mostly in "Stop it!" and at the cannon king. That is a fault of the hand, not of a rule. Every task, twist and boss was also played alone at 60, 30 and 20 pictures a second with a steady hand, and at 15, 12 and uneven ones too. None was solved less often than chance explains, and dodging gets a little easier. In a real Chrome that drew only 30 or only 20 pictures, the steady hand solved 92 of 97 tasks both times.
 
+One thing did get harder on a slow computer, and only with touch. A browser may hand over a touch only after a later picture, and the game judged the press at that picture. With simulated touches in Chrome that was up to 32 ms late at 60 pictures a second and up to 115 ms at 20. Stopping the needle twice was then solved 76% of the time at 60 and 63% at 20. Now a press is dated back, so it is never judged later than at 60, and the share is 76% at both. With a mouse there was no such delay.
+
 So `npm run check:runs` and `npm run check:input` say something about the game only on a computer that is not busy. There, too, the hand waits for each picture, and on a busy computer the presses also arrive late.
 
 **Tests without a browser.** 183 tests: score, comeback, plan, repeatability, fuse, board, every ending of every task, every picture on a stand-in canvas. 16 planted mistakes check the tests themselves.

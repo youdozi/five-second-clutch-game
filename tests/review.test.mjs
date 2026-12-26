@@ -224,4 +224,14 @@ test('a press between two frames is judged at its own moment', () => {
     game.input('down', 40, 40, game.now + 0.005 + late);
     assert.equal(game.run.burnt, burnt);
   }
+  // heard only after a later picture: as at 60 pictures a second, but never later than there
+  for (const [ago, burnt] of [
+    [0.03, true],
+    [0.08, false],
+  ]) {
+    const { game } = at('cut', '', { stage: 2, lives: 1 });
+    game.run.time = game.run.heartAt + 0.02;
+    game.input('down', 40, 40, game.now - ago);
+    assert.equal(game.run.burnt, burnt, `heard ${ago} s late`);
+  }
 });

@@ -228,7 +228,11 @@ const showCursor = () => {
 
 let offset = 0;
 let last = performance.now();
-const clock = (ms) => (ms - offset) / 1000;
+// the last hitch: when it ended, and how much of it was not counted
+let hitch = { end: 0, lost: 0 };
+
+// milliseconds of the page as seconds of the game. What happened during a hitch and is heard after it belongs before its end
+const clock = (ms) => (ms < hitch.end ? Math.min(ms + hitch.lost, hitch.end) - offset : ms - offset) / 1000;
 
 function fit() {
   const w = innerWidth;
@@ -316,6 +320,7 @@ function frame(ms) {
     offset += gap;
   } else if (gap > 120) {
     offset += gap - 34;
+    hitch = { end: ms, lost: gap - 34 };
   }
   const a = performance.now();
   try {

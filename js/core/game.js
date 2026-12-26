@@ -22,6 +22,9 @@ const TIGHTER = [0.95, 0.8, 0.62, 0.5, 0.42];
 const AT_LEAST = [1.4, 1.05, 0.96, 0.92, 0.88];
 // a boss walks on for this long before his cue
 const ENTRANCE = 0.95;
+// The browser may hand over a touch only after a later picture. At 60 pictures a second that takes up to this long, and the
+// press is judged at that picture. On a slower computer it takes longer: there the press is dated back to the same delay.
+const HEARD_LATE = 0.035;
 
 const NO_STORE = { get: () => null, set() {} };
 const NO_SOUND = new Proxy({}, { get: () => () => {} });
@@ -751,7 +754,9 @@ export function createGame({
     }
     if (run.phase !== 'live' || !run.task) return;
     const task = run.task;
-    const t = run.time + (show.hold > 0 || run.time < 0 ? 0 : clamp(now - game.now, 0, 0.05));
+    const since = now - game.now;
+    const shift = since < 0 ? clamp(since + HEARD_LATE, -0.15, 0) : Math.min(since, 0.05);
+    const t = show.hold > 0 || run.time < 0 ? run.time : Math.max(0, run.time + shift);
     // the press is judged at its own moment, and so is the fuse
     burnFuse(t);
     if (host.result) return;
