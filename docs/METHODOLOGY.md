@@ -43,7 +43,7 @@ The owner then approved it.
 
 **Reading tests.** Fresh AI helpers that had never seen the game got only still pictures of the cues and had to say what to do. In the last full round they were right on 46 of 46 cues in Korean and 46 of 46 in English, and sure of themselves on 32 and 35. This shows that a cue can be read. It does not show that a person in a noisy hall reads it in two seconds.
 
-**Simulated players.** Four levels of skill with human-like delay and error, and five lazy ways of playing, 120 runs each:
+**Simulated players.** Four levels of skill with human-like delay and error, and five lazy ways of playing, 120 runs each, at 60 pictures a second:
 
 | Player                                                    | Middle score | Middle length | Becomes champion |
 |-----------------------------------------------------------|--------------|---------------|------------------|
@@ -55,11 +55,29 @@ The owner then approved it.
 
 They showed where a task was unfair and where a trick paid. The game became easier because of the owner's notes: the average simulated player used to win 40% of the runs and now wins 95%. The owner played that version and kept it. So a win is common, and the score is what separates people.
 
+**Slower computers.** These numbers are for 60 pictures a second. A computer that draws fewer does not make the rules harder. The same 120 runs, with the share of champions (`node checks/balance.mjs 120 1 30 60` for 30 pictures and a steady hand, `30 30` for a waiting one):
+
+| Pictures a second | Average, steady hand | Good, steady hand | Average, hand waits for each picture | Good, hand waits for each picture |
+|-------------------|----------------------|-------------------|--------------------------------------|-----------------------------------|
+| 60                | 95%                  | 93%               | 95%                                  | 93%                               |
+| 30                | 94%                  | 92%               | 81%                                  | 96%                               |
+| 20                | 93%                  | 91%               | 73%                                  | 83%                               |
+
+A steady hand acts 60 times a second whatever the screen shows, as a person can. The simulated player first acted only once per picture. Then it often misses the moment it is waiting for, mostly in "Stop it!" and at the cannon king. That is a fault of the hand, not of a rule. Every task, twist and boss was also played alone at 60, 30 and 20 pictures a second with a steady hand, and at 15, 12 and uneven ones too. None was solved less often than chance explains, and dodging gets a little easier. In a real Chrome that drew only 30 or only 20 pictures, the steady hand solved 92 of 97 tasks both times.
+
+So `npm run check:runs` and `npm run check:input` say something about the game only on a computer that is not busy. There, too, the hand waits for each picture, and on a busy computer the presses also arrive late.
+
 **Tests without a browser.** 183 tests: score, comeback, plan, repeatability, fuse, board, every ending of every task, every picture on a stand-in canvas. 16 planted mistakes check the tests themselves.
 
-**Real browsers.** Chrome, Safari's engine and Firefox: buttons, keys, touch, letters, the staff panel, the attract screen, a fault in the middle of a run. Real presses, drags and touches on every task.
+**Real browsers.** Chrome, Safari's engine and Firefox: buttons, keys, touch, letters, the staff panel, the attract screen, an upright phone, a fault in the middle of a run. Real presses, drags and touches on every task.
 
 **Comparison with the approved version.** While the code was cleaned up, 226 scenarios were played in both versions, and every drawing call, sound and score had to be the same.
+
+**An upright phone.** The game is wide, so on an upright phone the picture and the cue would be tiny. There it asks to be turned sideways. A run in progress waits, and goes on by itself a moment after turning. A press that was held when the phone was turned counts as let go.
+
+- The notice appears when three things are true: the window is upright, it is at most 500 px wide, and the main pointer is a finger. So a narrow window on a computer does not get it, and neither does an upright booth screen or tablet, which is wider.
+- It never blocks play. Whoever cannot turn the screen presses "Play like this" and goes on upright. It asks again only after the screen has been turned sideways and back.
+- The orientation is not locked.
 
 ## What went wrong
 

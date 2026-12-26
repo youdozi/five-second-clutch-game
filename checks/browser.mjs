@@ -1,4 +1,4 @@
-// The game as a visitor and the staff use it: buttons, keys, touch, letters, board, demo and its corner, last life, and what happens after a fault.
+// The game as a visitor and the staff use it: buttons, keys, touch, letters, board, demo and its corner, an upright phone, last life, and what happens after a fault.
 // usage: node checks/browser.mjs [chromium,webkit,firefox] [folder for pictures]
 import { buffer } from 'node:stream/consumers';
 import { openBrowser, serveGame } from './lib/open.mjs';
@@ -20,7 +20,7 @@ async function check(name) {
     console.log(value ? 'ok  ' : 'FAIL', name, what);
   };
 
-  async function open({ query = '', board, ...options } = {}) {
+  async function open({ query = '', board, finger, ...options } = {}) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'en-US', ...options });
     const page = await context.newPage();
     const errors = [];
@@ -33,6 +33,12 @@ async function check(name) {
     });
     if (board) {
       await page.addInitScript((saved) => localStorage.setItem('fsc.board.v3', saved), JSON.stringify(board));
+    }
+    if (finger) {
+      await page.addInitScript(() => {
+        const ask = window.matchMedia.bind(window);
+        window.matchMedia = (question) => ask(question.replace('(pointer: coarse)', '(min-width: 1px)'));
+      });
     }
     await page.goto(url + query);
     await page.waitForFunction(() => window.__fsc && __fsc.stats.gaps.length > 5);
@@ -202,6 +208,81 @@ async function check(name) {
     ok('letters by touch', (await state()).bestName === 'AIU');
     await picture('phone-result');
     ok('phone: no errors', noErrors());
+  }
+
+  // An upright phone asks to be turned and keeps the run. Only Chromium says "finger" here as a phone does; in the other
+  // two the page is told so.
+  async function uprightPhone(locale) {
+    const real = name === 'chromium';
+    const upright = { width: 390, height: 844 };
+    const phone = { viewport: upright, hasTouch: true, locale, ...(real && { isMobile: true, deviceScaleFactor: 3 }) };
+    const { page, state, picture, noErrors } = await open({ ...phone, finger: !real, query: '?seed=3' });
+    const asked = () => page.isVisible('#turn');
+    const turn = async (sideways) => {
+      await page.setViewportSize(sideways ? { width: 844, height: 390 } : upright);
+      await page.waitForFunction((open) => !document.getElementById('turn').hidden === open, !sideways);
+    };
+    ok(`${locale}: an upright phone is asked to turn before the first run`, await asked());
+    const words = locale === 'ko-KR' ? '휴대폰을 옆으로 돌려 주세요' : 'Turn your phone sideways';
+    ok(`${locale}: in the language of the game`, (await page.textContent('#turn-text')) === words);
+    ok(`${locale}: nothing is said about a run`, !(await page.isVisible('#turn-waiting')));
+    await picture(`upright-title-${locale}`);
+    await turn(true);
+    await page.waitForFunction(() => !__fsc.game.paused);
+    ok(`${locale}: turning opens the title`, (await state()).mode === 'title');
+
+    await page.touchscreen.tap(250, 250);
+    // blowing up the balloon: a held press has to end when the phone is turned
+    await page.evaluate(() => {
+      const { run } = __fsc.game;
+      run.plan = Array(40).fill({ id: 'pump', variant: '', stage: 1, half: false, place: 1 });
+    });
+    await page.waitForFunction(() => __fsc.game.run.id === 'pump' && __fsc.game.run.task && __fsc.game.run.time > -0.3);
+    await page.evaluate(() => __fsc.game.input('down', 330, 500, __fsc.game.now, true));
+    await page.waitForFunction(() => __fsc.game.run.time > 0.25);
+    const now = () =>
+      page.evaluate(() => {
+        const { run, mode, paused } = __fsc.game;
+        const { index, time, lives, helmets, score, task } = run;
+        return { mode, paused, time, held: task.on, run: [index, lives, helmets, score].join() };
+      });
+    await turn(false);
+    const stopped = await now();
+    await picture(`upright-run-${locale}`);
+    ok(`${locale}: the run waits`, stopped.paused && stopped.held && (await page.isVisible('#turn-waiting')));
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(1200);
+    const later = await now();
+    ok(`${locale}: and its clock stands`, later.paused && later.time === stopped.time && later.run === stopped.run);
+    await turn(true);
+    await page.waitForFunction(() => !__fsc.game.paused);
+    const back = await now();
+    ok(
+      `${locale}: after turning it goes on by itself, in the same place`,
+      back.mode === 'play' && back.run === stopped.run && back.time >= stopped.time && back.time < stopped.time + 2,
+    );
+    ok(`${locale}: and the held press has ended`, !back.held);
+
+    await turn(false);
+    await page.click('#turn-skip');
+    const stay = await now();
+    ok(`${locale}: who cannot turn plays on upright`, !(await asked()) && !stay.paused && stay.run === stopped.run);
+    ok(`${locale}: upright phone: no errors`, noErrors());
+  }
+
+  // where nobody can turn anything the notice must not appear
+  async function uprightOthers() {
+    for (const [what, width, height, finger] of [
+      ['a narrow window on a computer', 390, 844, false],
+      ['an upright booth screen with touch', 1080, 1920, true],
+      ['a small upright booth screen with touch', 600, 1024, true],
+      ['a phone held sideways', 667, 375, true],
+    ]) {
+      const { page, state } = await open({ viewport: { width, height }, hasTouch: finger, finger });
+      const asked = await page.isVisible('#turn');
+      await (finger ? page.touchscreen.tap(width / 2, height / 2) : page.mouse.click(width / 2, height / 2));
+      ok(`${what} is not asked to turn and starts with one press`, !asked && (await state()).mode === 'play');
+    }
   }
 
   // Nobody plays: the game shows itself, then the board. Staff can clear the board and bring it back.
@@ -419,6 +500,7 @@ async function check(name) {
   }
 
   await Promise.all([visitor(), lastLife(), phone(), emptyBooth(), pressInTime(), faults()]);
+  await Promise.all([uprightPhone('en-US'), uprightPhone('ko-KR'), uprightOthers()]);
   await Promise.all([
     demoCorner(1280, 720, 'en-US'),
     demoCorner(1280, 720, 'ko-KR'),

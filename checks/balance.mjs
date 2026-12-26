@@ -1,48 +1,25 @@
 // Plays whole runs without a screen and counts how they go. The players are simulated: four levels of skill and five lazy ways.
 // They showed where a task was unfair or a trick paid. They do not show whether people have fun.
-// usage: node checks/balance.mjs [runs] [first seed]
+// The numbers in the documents are for 60 pictures a second. For a slower computer give how many pictures it draws, and how
+// often the hand acts: 30 60 is a person at a slow computer, 30 30 a hand that waits for every picture, as in whole-runs.mjs.
+// usage: node checks/balance.mjs [runs] [first seed] [pictures a second] [hand acts a second]
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { LAZY } from './lib/lazy.mjs';
-import { createGame } from '../js/core/game.js';
-import { rngOf } from '../js/core/random.js';
-import { SKILL, createBot } from '../js/page/demo.js';
-
-function playRun(kind, seed) {
-  const game = createGame({ headless: true, seed });
-  const random = rngOf(seed * 31 + 7);
-  let now = 0;
-  const send = (type, x, y) => game.input(type, x, y, now, false);
-  const hand = SKILL[kind] ? createBot(game, kind, random, send) : LAZY[kind](game, random, send);
-  game.step(0);
-  game.start();
-  while (game.mode === 'play' && now < 400) {
-    now += 1 / 60;
-    hand();
-    game.step(now);
-  }
-  const { run, log } = game;
-  return {
-    score: run.score,
-    seconds: run.duration,
-    champion: !!run.champ,
-    comeback: run.revives > 0,
-    tasks: log.map(({ key, result }) => [key, result === 'win']),
-  };
-}
+import { playRun } from './lib/simulate.mjs';
+import { SKILL } from '../js/page/demo.js';
 
 const at = (list, share) => list.toSorted((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * share))];
 const percent = (list, test) => Math.round((100 * list.filter(test).length) / list.length);
 
 if (isMainThread) {
-  const runs = Number(process.argv[2] || 120);
-  const firstSeed = Number(process.argv[3] || 1);
+  const [runs = 120, firstSeed = 1, pictures = 60, hand = 60] = process.argv.slice(2).map(Number);
   const kinds = [...Object.keys(SKILL), ...Object.keys(LAZY)];
   const PART = 20;
   const jobs = [];
   for (const kind of kinds) {
     for (let from = 0; from < runs; from += PART) {
-      jobs.push({ kind, from: firstSeed + from, to: firstSeed + Math.min(runs, from + PART) });
+      jobs.push({ kind, pictures, hand, from: firstSeed + from, to: firstSeed + Math.min(runs, from + PART) });
     }
   }
   const results = Object.fromEntries(kinds.map((kind) => [kind, []]));
@@ -71,6 +48,7 @@ if (isMainThread) {
     };
   }
   console.log(`${runs} runs each, seeds from ${firstSeed}. Simulated players only.`);
+  console.log(`${pictures} pictures a second, the hand acts ${hand} times a second.`);
   console.table(table);
 
   // how often each task is solved, for the four skills
@@ -94,6 +72,6 @@ if (isMainThread) {
     ),
   );
 } else {
-  const { kind, from, to } = workerData;
-  parentPort.postMessage(Array.from({ length: to - from }, (_, i) => playRun(kind, from + i)));
+  const { kind, pictures, hand, from, to } = workerData;
+  parentPort.postMessage(Array.from({ length: to - from }, (_, i) => playRun(kind, from + i, { pictures, hand })));
 }

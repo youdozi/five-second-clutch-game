@@ -5,6 +5,7 @@ import { audio, musicTick } from './audio.js';
 import { CURSORS } from './cursors.js';
 import { createBot } from './demo.js';
 import { device } from './device.js';
+import { createTurnNotice } from './turn.js';
 
 const { store } = device;
 const canvas = document.getElementById('c');
@@ -26,6 +27,7 @@ const langButton = document.getElementById('lang');
 const muteButton = document.getElementById('mute');
 const calmButton = document.getElementById('calm');
 const bar = document.getElementById('bar');
+const turnNotice = createTurnNotice(game);
 
 // tells the demo how much room the column of buttons leaves in the corner of the score
 function placeBar() {
@@ -37,6 +39,7 @@ function placeBar() {
 function ui() {
   bar.classList.toggle('off', game.mode === 'play');
   placeBar();
+  turnNotice.translate();
   document.documentElement.lang = game.korean ? 'ko' : 'en';
   document.title = game.korean ? '5초 클러치' : 'Five Second Clutch';
   langButton.textContent = game.korean ? 'EN' : '한국어';
@@ -92,7 +95,7 @@ const press = (e) => {
 };
 
 addEventListener('keydown', (e) => {
-  if (e.repeat) return;
+  if (e.repeat || turnNotice.open) return;
   if (e.shiftKey && e.altKey && e.code === 'KeyB') {
     e.preventDefault();
     if (game.mode !== 'play') {

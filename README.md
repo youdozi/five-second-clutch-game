@@ -99,7 +99,7 @@ npm run inspect          # the IntelliJ IDEA inspections with the project's own 
 These need the network once: `npm install`. They use the Chrome that is installed on the computer. For Safari's engine and Firefox: `npx playwright install webkit firefox`, then `node checks/browser.mjs webkit,firefox`.
 
 ```sh
-npm run check            # buttons, keys, board, staff panel, attract screen, faults
+npm run check            # buttons, keys, board, staff panel, attract screen, upright phone, faults
 npm run check:input      # real presses, drags and touches on every task
 npm run check:runs       # whole runs, with frame times
 npm run pictures         # pictures of every task to look at
@@ -108,8 +108,8 @@ npm run pictures         # pictures of every task to look at
 ## Known limits
 
 - It has not been tried on a real phone, tablet or touch table yet. Touch was checked with simulated touches in a desktop browser.
-- The numbers about difficulty come from simulated players. The only person who has play-tested it is its owner.
-- A phone has to be held sideways to get a picture of a good size.
+- The numbers about difficulty come from simulated players at 60 pictures a second. [At 30 and 20](docs/METHODOLOGY.md) a steady hand wins about as often. The only person who has play-tested it is its owner.
+- On an upright phone the picture is very small. The game asks to turn the phone and keeps the run meanwhile. Whoever cannot turn it can play on upright.
 - The board belongs to one machine. Two machines have two boards.
 - The three-letter filter knows common rude words in English and Korean, not every one.
 
@@ -128,4 +128,4 @@ npm run pictures         # pictures of every task to look at
 - **조작:** 손가락 하나나 마우스 버튼 하나로 모두 합니다.
 - **규칙:** 목숨은 셋, 스테이지는 다섯, 스테이지 끝마다 보스가 있습니다. 마지막 목숨에서는 빨리 성공할 때마다 하트 반 개를 얻고, 반 개 두 개가 모이면 목숨이 돌아옵니다. 첫 판은 연습실에서 시작하고 실수 세 번까지는 괜찮습니다.
 - **부스 운영:** 20초 동안 아무도 안 누르면 혼자 시연하고 순위표를 보여 줍니다. 직원은 `Shift+Alt+B`로 순위표를 CSV 파일로 저장하거나, 지우거나, 되돌립니다.
-- **한계:** 실제 휴대폰, 태블릿, 터치 테이블에서는 아직 해 보지 않았습니다. 난이도 숫자는 가상 플레이어로 잰 것이고, 사람은 만든 이 한 명만 해 봤습니다.
+- **한계:** 실제 휴대폰, 태블릿, 터치 테이블에서는 아직 해 보지 않았습니다. 난이도 숫자는 가상 플레이어로 초당 60장 화면에서 잰 것이고, 사람은 만든 이 한 명만 해 봤습니다. 휴대폰을 세로로 들면 그림이 아주 작아서 옆으로 돌려 달라고 안내하며, 하던 판은 기다립니다.

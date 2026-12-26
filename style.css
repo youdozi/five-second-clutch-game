@@ -129,3 +129,70 @@ button:focus-visible {
   background: #ff3b4e;
   color: #fff;
 }
+
+#turn {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 24px;
+  background: #2a1a55;
+  color: var(--paper);
+  font: 900 30px/1.25 var(--font);
+  text-align: center;
+  word-break: keep-all;
+}
+
+#turn[hidden],
+#turn [hidden] {
+  display: none;
+}
+
+#turn p {
+  margin: 0;
+}
+
+#turn-phone {
+  width: 74px;
+  height: 128px;
+  margin: 28px;
+  border: 8px solid var(--ink);
+  border-radius: 18px;
+  background: #ffd23f;
+  animation: turn 2.4s ease-in-out infinite;
+}
+
+#turn-waiting {
+  color: #ffd23f;
+  font-size: 18px;
+}
+
+#turn-skip {
+  width: auto;
+  height: 52px;
+  margin-top: 22px;
+  padding: 0 22px;
+  font-size: 17px;
+}
+
+@keyframes turn {
+  0%,
+  25% {
+    transform: rotate(0);
+  }
+
+  60%,
+  100% {
+    transform: rotate(-90deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #turn-phone {
+    animation: none;
+    transform: rotate(-90deg);
+  }
+}
