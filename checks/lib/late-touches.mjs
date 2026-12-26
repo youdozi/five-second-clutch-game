@@ -108,6 +108,18 @@ export const MOMENTS = {
     touch: () => ['up', 330, 500],
     saved: won,
   },
+  // He rests under the ceiling, a hair too high for the gap: to let go at the last moment is just enough.
+  'the wall comes (flying)': {
+    step: ['fly'],
+    first({ task }) {
+      task.y = 192;
+      task.gates[0].x = task.X + 62 + task.scrollSpeed * 0.5;
+      task.gates[0].y = 192.1 + task.h / 2 - 34;
+      return [['down', 480, 540]];
+    },
+    touch: () => ['up', 480, 540],
+    saved: unhurt,
+  },
   'the hammer comes down': {
     step: ['sneak'],
     first({ task }) {

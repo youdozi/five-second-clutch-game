@@ -55,7 +55,7 @@ The owner then approved it.
 
 They showed where a task was unfair and where a trick paid. The game became easier because of the owner's notes: the average simulated player used to win 40% of the runs and now wins 95%. The owner played that version and kept it. So a win is common, and the score is what separates people.
 
-**Slower computers.** These numbers are for 60 pictures a second. A computer that draws fewer does not make the rules harder. The same 120 runs, with the share of champions (`node checks/balance.mjs 120 1 30 60` for 30 pictures and a steady hand, `30 30` for a waiting one):
+**Slower computers.** These numbers are for 60 pictures a second. With a mouse, a computer that draws fewer does not make the rules harder. The same 120 runs, with the share of champions (`node checks/balance.mjs 120 1 30 60` for 30 pictures and a steady hand, `30 30` for a waiting one):
 
 | Pictures a second | Average, steady hand | Good, steady hand | Average, hand waits for each picture | Good, hand waits for each picture |
 |-------------------|----------------------|-------------------|--------------------------------------|-----------------------------------|
@@ -73,7 +73,7 @@ So by the time a touch was heard, a later picture could already have decided. Wi
 - At 60 pictures a second a touch is judged one or two pictures after its own moment, at most 0.035 s. On a slower computer it is dated back to 0.016 s after it.
 - With a mouse nothing waits, and nothing changed at 60 pictures a second.
 
-`node checks/late-touch.mjs` plays 14 such moments with the longest delays, and the tasks that depend most on timing. Touches made 40 to 100 ms before the moment count at 30 and 20 pictures a second at least as often as at 60. The average simulated player solves:
+`node checks/late-touch.mjs` plays 15 such moments with the longest delays, and the tasks that depend most on timing. Touches made 40 to 100 ms before the moment count at 30 and 20 pictures a second at least as often as at 60. That does not hold for every touch closer to the moment: on the dial, touches in the last 10 ms count less often on a slower computer. The average simulated player solves:
 
 | Task                      | Mouse, 60 | Touch, 60 | Touch, 30 | Touch, 20 | Touch, 20, before |
 |---------------------------|-----------|-----------|-----------|-----------|-------------------|

@@ -104,6 +104,32 @@ test('a throw that starts after the time is up does not count', () => {
   pull(solve(task.sling, task.target(game.run.time + 0.3)));
   wait(game, 2);
   assert.equal(game.log[0].result, 'fail');
+
+  // a throw that is heard late is as far as one that was heard at once
+  const thrown = (pictures, made, heard) => {
+    const { game, task } = at('sling');
+    const { restX, restY } = task.sling;
+    const start = game.now;
+    for (const [kind, x, y] of [
+      ['down', restX, restY],
+      ['move', restX - 90, restY + 70],
+    ]) {
+      game.input(kind, x, y, start, true);
+    }
+    let up = false;
+    for (let k = 1; k <= pictures * 0.75; k++) {
+      if (!up && start + heard < start + k / pictures) {
+        game.input('up', restX - 90, restY + 70, start + made, true);
+        up = true;
+      }
+      game.step(start + k / pictures);
+    }
+    return task.sling.shots[0];
+  };
+  const atOnce = thrown(240, 0.516, 0.516);
+  const late = thrown(20, 0.5, 0.61);
+  const apart = Math.hypot(atOnce.x - late.x, atOnce.y - late.y);
+  assert.ok(apart < 25, `a throw heard 0.11 s late is ${Math.round(apart)} px away`);
 });
 
 test('a press at the very end of the shuffle picks the bucket that is under it', () => {
