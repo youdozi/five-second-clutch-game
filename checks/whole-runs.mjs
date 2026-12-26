@@ -1,7 +1,7 @@
 // Real Chrome, real mouse or touch events, simulated people: whole runs from the first press to the board and the next start.
 // Reports the pace, the frame times, the sound and every error.
 // usage: node checks/whole-runs.mjs [beginner|average|good|trackpad] [runs] [WxH] [mouse|touch]
-import { openBrowser, serveGame } from './lib/open.mjs';
+import { closeBrowser, openBrowser, serveGame } from './lib/open.mjs';
 
 const [kind = 'average', runs = '3', size = '1280x720', mode = 'mouse'] = process.argv.slice(2);
 const [width, height] = size.split('x').map(Number);
@@ -134,8 +134,8 @@ async function play(number) {
 }
 
 const reports = await Promise.all(Array.from({ length: Number(runs) }, (_, i) => play(i)));
-await browser.close();
+await closeBrowser(browser);
 stop();
 console.log(`${kind}, ${size}, ${mode}`);
 console.table(reports);
-process.exitCode = reports.every((report) => report.ended && !report.errors) ? 0 : 1;
+process.exit(reports.every((report) => report.ended && !report.errors) ? 0 : 1);

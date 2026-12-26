@@ -1,3 +1,4 @@
+import { trailOf } from '../core/controls.js';
 import { CX, clamp, lerp, outBack, outCubic } from '../core/math.js';
 import {
   GOLD,
@@ -93,6 +94,7 @@ function catchIt(game) {
       items.push(fall(thrownFrom, bx, 'bomb', 0.1 + i * 0.14, -sway));
     }
   }
+  const places = trailOf();
   const cups = items.filter((i) => i.kind === 'cup');
   const hasBomb = items.some((i) => i.kind === 'bomb');
   const end = Math.max(...(cups.length ? cups : items).map((i) => i.d + i.f)) + (variant === 'dodge' ? 0.12 : 0);
@@ -122,14 +124,15 @@ function catchIt(game) {
       return clamp((t - it.d) / it.f, 0, 1.2);
     },
 
-    move(x) {
+    move(x, y, time) {
       const n = clamp(x, 80, 1200);
+      places.put(time, n, task.x);
       task.vx = clamp(n - task.x, -40, 40);
       task.x = n;
     },
 
-    down(x) {
-      task.move(x);
+    down(x, y, time) {
+      task.move(x, y, time);
     },
 
     cursor() {
@@ -160,12 +163,20 @@ function catchIt(game) {
     update(time, dt) {
       task.vx *= Math.exp(-dt * 9);
       if (game.result || time < 0) return;
+      const basket = game.wait ? places.at(time - game.wait, task.x) : task.x;
+      // a bomb that is down, but still waits for a touch: until it is settled no cup is caught early
+      const bombWaits =
+        game.wait && items.some((i) => i.kind !== 'cup' && !i.done && (time - i.d) / i.f >= 0.955);
       for (const item of items) {
-        const u = (time - item.d) / item.f;
-        if (u < 0.955 || item.done) continue;
-        const itemX = item.x(Math.min(u, 1));
-        const d = Math.abs(itemX - task.x);
+        const now = (time - item.d) / item.f;
+        if (now < 0.955 || item.done) continue;
         const bad = item.kind !== 'cup';
+        const u = (time - game.wait - item.d) / item.f;
+        // a cup is caught at once; what goes wrong waits for a touch that is still on its way
+        const caught = !bad && !bombWaits && now <= 1.12 && Math.abs(item.x(Math.min(now, 1)) - task.x) < halfWidth + 6;
+        if (u < 0.955 && !caught) continue;
+        const itemX = item.x(Math.min(caught ? now : u, 1));
+        const d = Math.abs(itemX - (caught ? task.x : basket));
         if (d < halfWidth + (bad ? -28 : 6)) {
           item.done = true;
           if (bad) {

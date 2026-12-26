@@ -1,6 +1,35 @@
-// Two controls that more than one task uses: a sling to pull back and let go, and a crank to turn.
+// What more than one task uses: a sling to pull back and let go, a crank to turn, and a memory of the last moments.
 import { GOLD, GREEN, circle } from '../draw/brush.js';
-import { TAU, clamp } from './math.js';
+import { TAU, clamp, lerp } from './math.js';
+
+// ------------------------------------------------------------ where something was a moment ago
+// The rules look there when they have waited for a touch (game.wait).
+export function trailOf() {
+  let path = [];
+  return {
+    // before = what it was until now, for the first entry. A late touch replaces what was noted for the time after it.
+    put(time, value, before = value) {
+      if (!path.length) {
+        path.push([-Infinity, before]);
+      }
+      const from = path.findLastIndex(([t]) => t < time - 0.5);
+      path = path.filter(([t], i) => i >= from && t < time);
+      path.push([time, value]);
+    },
+
+    // steps: it was where it had last been put
+    at: (time, now) => (path.findLast(([t]) => t <= time) || [0, now])[1],
+
+    // on the way from one entry to the next
+    between(time, now) {
+      const i = path.findLastIndex(([t]) => t <= time);
+      if (i < 0) return now;
+      const [t0, a] = path[i];
+      const [t1, b] = path[i + 1] || [t0, a];
+      return t1 > t0 && t0 > -Infinity ? lerp(a, b, (time - t0) / (t1 - t0)) : a;
+    },
+  };
+}
 
 // ------------------------------------------------------------ pull back and let go, used by the feeding task and a boss
 export function slingCore(game, ax, ay, maxL, targets, onHit, opts = {}) {
@@ -145,6 +174,9 @@ export function slingCore(game, ax, ay, maxL, targets, onHit, opts = {}) {
         target,
         tr: [],
       });
+      if (game.late) {
+        sling.fly(sling.shots.slice(-1), game.late);
+      }
       sling.food++;
       sling.shotCount++;
       sling.back = 0.3;
@@ -160,7 +192,12 @@ export function slingCore(game, ax, ay, maxL, targets, onHit, opts = {}) {
       if (sling.held) {
         sling.aim();
       }
-      for (const s of sling.shots) {
+      sling.fly(sling.shots, d);
+      sling.shots = sling.shots.filter((s) => !s.dead);
+    },
+
+    fly(shots, d) {
+      for (const s of shots) {
         const n = 6;
         const h = (d * sling.flightPace) / n;
         s.tr.push([s.x, s.y]);
@@ -192,7 +229,6 @@ export function slingCore(game, ax, ay, maxL, targets, onHit, opts = {}) {
           }
         }
       }
-      sling.shots = sling.shots.filter((s) => !s.dead);
     },
 
     drawArc(ctx) {

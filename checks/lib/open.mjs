@@ -18,6 +18,14 @@ export async function openBrowser(name = 'chromium', args = []) {
   return browsers.chromium.launch({ channel: 'chrome', args: [...REAL_GRAPHICS, ...args] });
 }
 
+// A browser that does not answer when it is told to close must not hold up a check that is done: Playwright ends what is
+// left of it when the check itself ends.
+export function closeBrowser(browser) {
+  let timer;
+  const patience = new Promise((resolve) => (timer = setTimeout(resolve, 15000)));
+  return Promise.race([browser.close(), patience]).finally(() => clearTimeout(timer));
+}
+
 // Gives the address of the game and a way to stop. GAME_URL checks a copy that is already online.
 export async function serveGame() {
   if (process.env.GAME_URL) return { url: process.env.GAME_URL, stop() {} };

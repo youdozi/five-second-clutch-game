@@ -28,6 +28,7 @@ function bossRally(game) {
     sum += flightTime(i) + 0.34;
   }
 
+  const LANDS = 616;
   const pick = (x) => {
     let n;
     do {
@@ -96,6 +97,7 @@ function bossRally(game) {
     },
 
     can(t, y = 316) {
+      if (game.wait && task.ball(t)[1] > LANDS) return false;
       return task.state === 'down' && t >= task.stateSince && task.ball(t)[2] > 0.42 && task.ball(t)[1] > y;
     },
 
@@ -140,7 +142,7 @@ function bossRally(game) {
       task.hurt = Math.max(0, task.hurt - dt);
       if (game.result) return;
       const ball = task.ball(time);
-      if (task.state === 'down' && ball[1] > 616) {
+      if (task.state === 'down' && task.ball(time - game.wait)[1] > LANDS) {
         game.sound.boom();
         game.effects.boom(ball[0], 590);
         return game.fail('miss', [
@@ -274,6 +276,8 @@ function bossRally(game) {
       }
       if (!result) {
         const ball = task.ball(time);
+        // it lies on the floor while the bang waits for a touch
+        ball[1] = Math.min(ball[1], LANDS);
         const u = clamp(ball[2]);
         if (task.state === 'down') {
           const q = lerp(44, 110, u);

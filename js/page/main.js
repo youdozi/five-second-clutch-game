@@ -284,7 +284,15 @@ const up = (e) => {
 addEventListener('pointerup', up);
 addEventListener('pointercancel', up);
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+canvas.addEventListener(
+  'touchstart',
+  (e) => {
+    if (e.cancelable) {
+      e.preventDefault();
+    }
+  },
+  { passive: false },
+);
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && game.mode === 'play') {

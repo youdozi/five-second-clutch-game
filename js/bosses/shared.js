@@ -1,3 +1,4 @@
+import { trailOf } from '../core/controls.js';
 import { CX, clamp } from '../core/math.js';
 import {
   GREEN,
@@ -70,8 +71,21 @@ export const LANES = [320, 640, 960];
 export function lanes(game, HALF) {
   const FLOOR = 632;
   const own = (x) => (x < 480 ? 0 : x < 800 ? 1 : 2);
+  const places = trailOf();
   return {
-    hit: (x, safe) => own(x) !== safe && Math.abs(x - LANES[safe]) > HALF,
+    walk(task, to, time) {
+      const x = clamp(to, 90, 1190);
+      places.put(time, x, task.x);
+      task.x = x;
+    },
+
+    // sinceFired = how long the beam has burnt. It asks where the player was when no touch could still be on its way.
+    hit(task, sinceFired, time) {
+      const settled = sinceFired - game.wait;
+      const x = game.wait ? places.at(time - game.wait, task.x) : task.x;
+      return settled >= 0 && settled < 0.16 && own(x) !== task.safe && Math.abs(x - LANES[task.safe]) > HALF;
+    },
+
     draw(ctx, safe, sinceWarned, warnFor, fire, wall, top, korean) {
       for (let i = 0; i < 3; i++) {
         const x = LANES[i];

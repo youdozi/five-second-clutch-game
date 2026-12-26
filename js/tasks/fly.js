@@ -1,4 +1,4 @@
-import { TAU, clamp } from '../core/math.js';
+import { TAU, clamp, lerp } from '../core/math.js';
 import {
   GOLD,
   GREEN,
@@ -34,6 +34,7 @@ function fly(game) {
   }
   const end = (gates[count - 1].x + 80 - PILOT_X) / view;
   const STAR_REACH = 104;
+  const flown = [];
   const task = {
     timed: true,
     fixedLimit: end,
@@ -54,14 +55,62 @@ function fly(game) {
       return [PILOT_X, task.y];
     },
 
-    down() {
-      task.on = true;
+    down(x, y, time) {
+      task.steer(true, time);
       task.sinceSwitch = 0;
       game.sound.jet();
     },
 
-    up() {
-      task.on = false;
+    up(x, y, time) {
+      task.steer(false, time);
+    },
+
+    // a touch heard late is flown again from its own moment
+    steer(on, time) {
+      const from = game.late && flown.findLastIndex((q) => q.time <= time);
+      if (game.late && from >= 0) {
+        const steps = flown.splice(from + 1);
+        const { time: since, y, speedY, go } = flown[from];
+        Object.assign(task, { y, speedY, go });
+        let last = since;
+        for (const end of [time, ...steps.map((q) => q.time).filter((t) => t > time)]) {
+          if (end > last) task.glide(end, end - last);
+          last = end;
+          task.on = on;
+        }
+      }
+      task.on = on;
+    },
+
+    glide(time, dt) {
+      if (task.on) {
+        task.go = 1;
+      }
+      const live = task.go || time > (game.level < 4 ? 1.1 : 0.6);
+      if (live) {
+        task.speedY = clamp(task.speedY + (task.on ? -1250 : 950) * dt, -340, 340);
+        task.y += task.speedY * dt;
+      }
+      if (task.y < 192) {
+        task.y = 192;
+        task.speedY = 0;
+      }
+      if (task.y > 596) {
+        task.y = 596;
+        task.speedY = 0;
+      }
+      flown.push({ time, y: task.y, speedY: task.speedY, go: task.go });
+      if (flown.length > 40) {
+        flown.shift();
+      }
+    },
+
+    // how high he was at that time
+    heightAt(time) {
+      const i = flown.findLastIndex((q) => q.time <= time);
+      const next = flown[i + 1];
+      if (i < 0 || !next) return task.y;
+      return lerp(flown[i].y, next.y, (time - flown[i].time) / (next.time - flown[i].time));
     },
 
     cursor() {
@@ -93,29 +142,18 @@ function fly(game) {
       }
       if (game.result) return;
       task.t = time;
-      if (task.on) {
-        task.go = 1;
-      }
-      const live = task.go || time > (game.level < 4 ? 1.1 : 0.6);
-      if (live) {
-        task.speedY = clamp(task.speedY + (task.on ? -1250 : 950) * dt, -340, 340);
-        task.y += task.speedY * dt;
-      }
-      if (task.y < 192) {
-        task.y = 192;
-        task.speedY = 0;
-      }
-      if (task.y > 596) {
-        task.y = 596;
-        task.speedY = 0;
-      }
+      task.glide(time, dt);
       if (task.on && game.chance() < dt * 40) {
         game.effects.puff(PILOT_X - 40, task.y + 60, 1, '#ffffff');
       }
+      // where he was when no touch could still be on its way
+      const settled = time - game.wait;
+      const y = game.wait ? task.heightAt(settled) : task.y;
       for (const gate of gates) {
-        const x = gate.x - view * time;
+        const x = gate.x - view * settled;
         if (stars) {
-          if (!gate.ok && Math.hypot(x - PILOT_X, task.y - gate.y) < STAR_REACH) {
+          const near = Math.hypot(gate.x - view * time - PILOT_X, task.y - gate.y) < STAR_REACH;
+          if (!gate.ok && (near || Math.hypot(x - PILOT_X, y - gate.y) < STAR_REACH)) {
             gate.ok = 1;
             task.count++;
             game.sound.pass(task.count);
@@ -130,21 +168,21 @@ function fly(game) {
             task.lost = gate;
             return game.fail(
               'miss',
-              task.y > gate.y
+              y > gate.y
                 ? ['별이 위에 있었어요. 더 오래 누르세요!', 'The star was above. Hold longer!']
                 : ['별이 아래에 있었어요. 손을 떼세요!', 'The star was below. Let go!'],
             );
           }
           continue;
         }
-        if (Math.abs(x - PILOT_X) < 62 && Math.abs(task.y - gate.y) > gapHeight / 2 - 34) {
+        if (Math.abs(x - PILOT_X) < 62 && Math.abs(y - gate.y) > gapHeight / 2 - 34) {
           game.sound.smash();
           game.effects.puff(PILOT_X, task.y, 18, '#5a5170');
           game.shake(0.4);
           task.lost = gate;
           return game.fail(
             'crash',
-            task.y > gate.y
+            y > gate.y
               ? ['아래쪽에 부딪혔어요. 더 오래 누르세요!', 'You hit the bottom. Hold longer!']
               : ['위쪽에 부딪혔어요. 손을 떼면 내려가요!', 'You hit the top. Let go to come down!'],
           );
@@ -152,7 +190,7 @@ function fly(game) {
         if (!gate.ok && x < PILOT_X - 62) {
           gate.ok = 1;
           task.count++;
-          task.q = Math.min(task.q, clamp(1.2 - Math.abs(task.y - gate.y) / (gapHeight / 2)));
+          task.q = Math.min(task.q, clamp(1.2 - Math.abs(y - gate.y) / (gapHeight / 2)));
           game.sound.pass(task.count);
           game.effects.ring(PILOT_X, task.y, GOLD);
           game.zoomIn(0.2);

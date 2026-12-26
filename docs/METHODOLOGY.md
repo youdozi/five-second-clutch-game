@@ -63,9 +63,27 @@ They showed where a task was unfair and where a trick paid. The game became easi
 | 30                | 94%                  | 92%               | 81%                                  | 96%                               |
 | 20                | 93%                  | 91%               | 73%                                  | 83%                               |
 
-A steady hand acts 60 times a second whatever the screen shows, as a person can. The simulated player first acted only once per picture. Then it often misses the moment it is waiting for, mostly in "Stop it!" and at the cannon king. That is a fault of the hand, not of a rule. Every task, twist and boss was also played alone at 60, 30 and 20 pictures a second with a steady hand, and at 15, 12 and uneven ones too. None was solved less often than chance explains, and dodging gets a little easier. In a real Chrome that drew only 30 or only 20 pictures, the steady hand solved 92 of 97 tasks both times.
+A steady hand acts 60 times a second whatever the screen shows, as a person can. The simulated player first acted only once per picture. Then it often misses the moment it is waiting for, mostly in "Stop it!" and at the cannon king. That is a fault of the hand, not of a rule. Every task, twist and boss was also played alone at 60, 30 and 20 pictures a second with a steady hand, and at 15, 12 and uneven ones too. None was solved less often than chance explains, and dodging gets a little easier. In a real Chrome that drew only 30 or only 20 pictures, the steady hand solved 92 of 97 tasks both times. That was measured once; there is no command for it here.
 
-One thing did get harder on a slow computer, and only with touch. A browser may hand over a touch only after a later picture, and the game judged the press at that picture. With simulated touches in Chrome that was up to 32 ms late at 60 pictures a second and up to 115 ms at 20. Stopping the needle twice was then solved 76% of the time at 60 and 63% at 20. Now a press is dated back, so it is never judged later than at 60, and the share is 76% at both. With a mouse there was no such delay.
+**Touch on a slower computer.** One thing did get harder there, and only with touch. A browser may hand over a touch only after a later picture. With simulated touches in Chrome that was up to 32 ms after the touch at 60 pictures a second, up to 50 ms at 30 and up to 115 ms at 20 (`node checks/touch-delay.mjs`; the longest of several measurements). With a mouse there was no such delay.
+
+So by the time a touch was heard, a later picture could already have decided. With these longest delays, all touches made 60 ms before the end of the time counted at 60 pictures a second, and none at 20. The half heart, the falling bomb, the beam, the shield, the balloon, the hammer and the king's eyes had the same fault. A first repair only dated the touch back, and that does not undo a decision. An independent review found this.
+
+- With touch, and only if a picture takes longer than 18 ms, the game now waits two and a half pictures, at most 0.2 s, before it settles something that a touch in time could have prevented. If the time is up, the picture stands still for so long. Nothing is shown as failed and then taken back.
+- At 60 pictures a second a touch is judged one or two pictures after its own moment, at most 0.035 s. On a slower computer it is dated back to 0.016 s after it.
+- With a mouse nothing waits, and nothing changed at 60 pictures a second.
+
+`node checks/late-touch.mjs` plays 14 such moments with the longest delays, and the tasks that depend most on timing. Touches made 40 to 100 ms before the moment count at 30 and 20 pictures a second at least as often as at 60. The average simulated player solves:
+
+| Task                      | Mouse, 60 | Touch, 60 | Touch, 30 | Touch, 20 | Touch, 20, before |
+|---------------------------|-----------|-----------|-----------|-----------|-------------------|
+| Stop the needle           | 80%       | 78%       | 77%       | 77%       | 69%               |
+| Stop it twice             | 78%       | 73%       | 75%       | 74%       | 64%               |
+| Stop it in a moving zone  | 73%       | 70%       | 71%       | 72%       | 68%               |
+| Pump the balloon          | 99%       | 98%       | 98%       | 98%       | 94%               |
+| Fly through the gaps      | 94%       | 91%       | 92%       | 93%       | 83%               |
+
+The price is that a loss is shown up to 0.2 s later there. All of this was measured with simulated touches, not on a real phone or tablet.
 
 So `npm run check:runs` and `npm run check:input` say something about the game only on a computer that is not busy. There, too, the hand waits for each picture, and on a busy computer the presses also arrive late.
 

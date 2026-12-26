@@ -83,7 +83,11 @@ export function dial(game) {
 
     move(x, y, time, lastX, lastY) {
       if (!game.result && game.pointer.down) {
+        const outside = Math.abs(task.off()) >= tol;
         crank.move(x, y, lastX, lastY);
+        if (outside && game.late) {
+          task.dwell = Math.max(task.dwell, game.late);
+        }
         if (time < 0 && Math.abs(crank.turned) > 0.3) {
           game.begin();
         }

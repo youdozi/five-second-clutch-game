@@ -6,6 +6,7 @@ import { createGame } from '../js/core/game.js';
 import { rngOf } from '../js/core/random.js';
 import { createBot } from '../js/page/demo.js';
 import { TASKS } from '../js/tasks/index.js';
+import { MOMENTS, play } from '../checks/lib/late-touches.mjs';
 import { nextLive } from './lib/scoring.mjs';
 
 const FRAME = 1 / 60;
@@ -224,14 +225,32 @@ test('a press between two frames is judged at its own moment', () => {
     game.input('down', 40, 40, game.now + 0.005 + late);
     assert.equal(game.run.burnt, burnt);
   }
-  // heard only after a later picture: as at 60 pictures a second, but never later than there
-  for (const [ago, burnt] of [
-    [0.03, true],
-    [0.08, false],
+  // a browser may draw later pictures first and hand over the touch after them
+  for (const name of Object.keys(MOMENTS)) {
+    for (const pictures of [60, 30, 20]) {
+      for (const phase of [0, 0.2, 0.4, 0.6, 0.8]) {
+        for (const before of [0.06, 0.08, 0.1]) {
+          const { saved } = play(name, pictures, before, phase);
+          assert.ok(saved, `${name}: ${before} s before, ${pictures} pictures a second, phase ${phase}`);
+        }
+        const { saved } = play(name, pictures, -0.12, phase);
+        assert.ok(!saved, `${name}: a touch 0.12 s too late, ${pictures} pictures a second, phase ${phase}`);
+      }
+    }
+  }
+  // nothing waits for a mouse, nor at 60 pictures a second
+  for (const [touch, pictures, waits] of [
+    [false, 20, false],
+    [true, 60, false],
+    [true, 20, true],
   ]) {
-    const { game } = at('cut', '', { stage: 2, lives: 1 });
-    game.run.time = game.run.heartAt + 0.02;
-    game.input('down', 40, 40, game.now - ago);
-    assert.equal(game.run.burnt, burnt, `heard ${ago} s late`);
+    const { game, task } = at('cut', '', { stage: 2 });
+    game.input('move', 40, 40, game.now, touch);
+    while (game.run.time + 1 / pictures < task.limit) game.step(game.now + 1 / pictures);
+    game.step(game.now + 1 / pictures);
+    assert.equal(!game.log.length, waits, `touch ${touch}, ${pictures} pictures a second`);
+    wait(game, 0.3);
+    assert.equal(game.log[0].why, 'time');
+    assert.ok(waits ? game.log[0].time === +task.limit.toFixed(3) : game.log[0].time >= task.limit - 0.001);
   }
 });

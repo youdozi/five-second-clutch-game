@@ -1,3 +1,4 @@
+import { trailOf } from '../core/controls.js';
 import { CX, TAU, clamp, lerp, loop, outBack, smooth } from '../core/math.js';
 import {
   GOLD,
@@ -31,6 +32,9 @@ function sneak(game) {
   const FLOOR_Y = 640;
   const heroScale = 1.02;
   const HAMMER_WIDTH = 78;
+  const places = trailOf();
+  // the part of a hammer's turn at which it lands
+  const LANDS = 0.62 + 0.06 * Math.sqrt(0.6);
   const ham = [];
   const nh = game.level < 4 ? 2 : 3;
   if (!guard) {
@@ -128,14 +132,44 @@ function sneak(game) {
       return task.on ? 'pressed' : 'press';
     },
 
-    down() {
+    down(x, y, time) {
+      if (game.late) {
+        places.put(time, places.between(time, task.x));
+        task.x = task.upTo(task.x, task.x + walkSpeed * game.late, time + game.late);
+        places.put(time + game.late, task.x);
+      }
       task.on = true;
       task.sinceSwitch = 0;
       game.sound.press();
     },
 
-    up() {
+    up(x, y, time) {
+      if (game.late && task.on) {
+        task.x = places.between(time, task.x);
+        places.put(time, task.x);
+      }
+      // let go too late, while his anger still waits for a touch that came in time
+      if (game.wait && task.on && task.was && !task.asleep(time) && time - task.openAt > 0.24) return task.caught();
       task.on = false;
+    },
+
+    // a hammer that is down is a wall; whoever already stands close to it waits there
+    upTo(from, to, time) {
+      let x = to;
+      for (const falling of ham) {
+        const edge = falling.x - HAMMER_WIDTH - 34;
+        if (task.y(falling, time) > 0.3 && x > edge && from < falling.x - HAMMER_WIDTH - 5) {
+          x = Math.max(from, edge);
+          task.bump = game.wall;
+        }
+      }
+      return x;
+    },
+
+    caught() {
+      game.sound.warn();
+      game.sound.laugh();
+      game.fail('seen', ['왕이 눈을 떴을 때 걸었어요. 그땐 떼세요!', 'He was awake! Let go when his eyes open!']);
     },
 
     update(time, dt) {
@@ -149,7 +183,7 @@ function sneak(game) {
       }
       if (game.result) return;
       const ax = task.x;
-      let nextX = task.on ? ax + walkSpeed * dt : ax;
+      const nextX = task.on ? task.upTo(ax, ax + walkSpeed * dt, time) : ax;
       for (const falling of ham) {
         const y = task.y(falling, time);
         const was = falling.was ?? y;
@@ -158,22 +192,21 @@ function sneak(game) {
           game.sound.slam();
           game.shake(0.18);
           game.effects.puff(falling.x, FLOOR_Y, 6, '#e8dcc8');
-          if (Math.abs(ax - falling.x) < HAMMER_WIDTH + 6) {
-            task.flat = falling;
-            task.x = ax;
-            game.effects.spark(ax, FLOOR_Y - 40, 16, GOLD);
-            game.shake(0.5);
-            return game.fail('hammer', [
-              '망치 밑에 있었어요. 올라갔을 때 지나가세요!',
-              'Under the hammer! Go when it is up!',
-            ]);
-          }
+          falling.landed = time - (task.phaseOf(falling, time) - LANDS) * falling.P;
         }
-        // a hammer that is down is a wall; whoever already stands close to it waits there
-        const edge = falling.x - HAMMER_WIDTH - 34;
-        if (y > 0.3 && task.on && nextX > edge && ax < falling.x - HAMMER_WIDTH - 5) {
-          nextX = Math.max(ax, edge);
-          task.bump = game.wall;
+        // who stood under it is hit, as soon as no touch can still arrive that led out of there in time
+        if (falling.landed == null || time - game.wait < falling.landed) continue;
+        const under = game.wait ? places.between(falling.landed, ax) : ax;
+        falling.landed = null;
+        if (Math.abs(under - falling.x) < HAMMER_WIDTH + 6) {
+          task.flat = falling;
+          task.x = under;
+          game.effects.spark(under, FLOOR_Y - 40, 16, GOLD);
+          game.shake(0.5);
+          return game.fail('hammer', [
+            '망치 밑에 있었어요. 올라갔을 때 지나가세요!',
+            'Under the hammer! Go when it is up!',
+          ]);
         }
       }
       if (guard) {
@@ -183,14 +216,9 @@ function sneak(game) {
           game.sound.tick(true);
         }
         task.was = o;
-        if (o && task.on && time - task.openAt > 0.24) {
-          game.sound.warn();
-          game.sound.laugh();
-          return game.fail('seen', [
-            '왕이 눈을 떴을 때 걸었어요. 그땐 떼세요!',
-            'He was awake! Let go when his eyes open!',
-          ]);
-        }
+        // nobody reaches the goal under his eyes while that waits for a touch
+        const waits = nextX > GOAL_X ? 0 : game.wait;
+        if (o && task.on && time - waits - task.openAt > 0.24) return task.caught();
       }
       if (nextX !== ax) {
         task.walkPhase += (nextX - ax) * 0.042;
@@ -201,6 +229,7 @@ function sneak(game) {
         }
       }
       task.x = nextX;
+      places.put(time, nextX, ax);
       if (task.x > GOAL_X) {
         game.effects.confetti(GOAL_X + 40, 420, 44);
         game.win(game.speed());

@@ -7,7 +7,7 @@ import { SKILL, createBot } from '../../js/page/demo.js';
 
 // The game as the hand sees it between two pictures. A person follows a movement on, so time goes on, and so does the
 // walker who has to pass the hammers. Everything else stands still until the next picture.
-function seenBy(game, clock) {
+export function seenBy(game, clock) {
   const ahead = () => Math.max(0, clock() - game.now);
   let run = null;
   let seenRun = null;

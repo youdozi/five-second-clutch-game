@@ -66,12 +66,16 @@ function pump(game) {
     down() {
       task.on = true;
       task.sinceSwitch = 0;
+      task.size += growSpeed * game.late;
       game.sound.press();
     },
 
     up() {
       if (!task.on) return;
       task.on = false;
+      task.size = Math.max(START_SIZE, task.size - growSpeed * game.late);
+      // only while the bang waits for a touch can it be bigger than this
+      if (!game.result && task.size > bandHigh) return task.burst();
       if (game.result || task.size <= START_SIZE + 4) return;
       if (task.size >= bandLow - 1.5) {
         const q = 1 - Math.abs(task.size - goal) / (bandHigh - goal);
@@ -83,6 +87,15 @@ function pump(game) {
         game.sound.pfft();
         task.short = game.wall;
       }
+    },
+
+    burst() {
+      task.size = bandHigh;
+      game.sound.pop();
+      game.effects.boom(BALLOON_X, BALLOON_Y);
+      game.effects.chip(BALLOON_X, BALLOON_Y, 26, col);
+      game.shake(0.4);
+      game.fail('pop', ['너무 오래 눌렀어요. 초록 띠에서 떼세요!', 'Held too long. Let go in the green!']);
     },
 
     update(time, dt) {
@@ -102,13 +115,8 @@ function pump(game) {
           task.lastStep = q;
           game.sound.pump((task.size - START_SIZE) / (goal - START_SIZE));
         }
-        if (task.size > bandHigh) {
-          task.size = bandHigh;
-          game.sound.pop();
-          game.effects.boom(BALLOON_X, BALLOON_Y);
-          game.effects.chip(BALLOON_X, BALLOON_Y, 26, col);
-          game.shake(0.4);
-          game.fail('pop', ['너무 오래 눌렀어요. 초록 띠에서 떼세요!', 'Held too long. Let go in the green!']);
+        if (task.size - growSpeed * game.wait > bandHigh) {
+          task.burst();
         }
       } else {
         task.size = Math.max(START_SIZE, task.size - dt * 26);

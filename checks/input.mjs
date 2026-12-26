@@ -1,7 +1,7 @@
 // Real mouse or touch events on every task, twist and boss: presses while the cue is still up, presses at the very edge of a
 // target, drags in one jump, letting go outside the window, and then finishing the task by hand.
 // usage: node checks/input.mjs [mouse|touch] [WxH] [key,key,...]
-import { openBrowser, serveGame, stepFor } from './lib/open.mjs';
+import { closeBrowser, openBrowser, serveGame, stepFor } from './lib/open.mjs';
 import { BOSSES } from '../js/bosses/index.js';
 import { KEYS } from '../js/core/plan.js';
 import { TASKS } from '../js/tasks/index.js';
@@ -467,9 +467,9 @@ async function playPart(keys) {
 }
 
 await Promise.all(Array.from({ length: PAGES }, (_, page) => playPart(wanted.filter((_, i) => i % PAGES === page))));
-await browser.close();
+await closeBrowser(browser);
 stop();
 console.log(`${mode}, ${width}x${height}`);
 console.table(Object.fromEntries(wanted.map((key) => [key, table[key]])));
 console.log(problems ? `${problems} PROBLEMS` : `all fine, ${wanted.length} tasks, twists and bosses`);
-process.exitCode = problems || !wanted.length ? 1 : 0;
+process.exit(problems || !wanted.length ? 1 : 0);

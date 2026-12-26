@@ -1,7 +1,7 @@
 // The game as a visitor and the staff use it: buttons, keys, touch, letters, board, demo and its corner, an upright phone, last life, and what happens after a fault.
 // usage: node checks/browser.mjs [chromium,webkit,firefox] [folder for pictures]
 import { buffer } from 'node:stream/consumers';
-import { openBrowser, serveGame } from './lib/open.mjs';
+import { closeBrowser, openBrowser, serveGame } from './lib/open.mjs';
 
 const names = (process.argv[2] || 'chromium').split(',');
 const pictures = process.argv[3];
@@ -454,6 +454,28 @@ async function check(name) {
     const { result, off } = await page.evaluate(() => window.__seen);
     ok('a press is judged inside its own event', !!result && off < 0.5);
     await page.mouse.up();
+
+    // The page stands still for 0.3 s, and a press from the start of that is heard after it. Most of the 0.3 s was not
+    // counted, so the press belongs just before the picture that ended it.
+    const ago = await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          requestAnimationFrame(() => {
+            const { game } = __fsc;
+            const press = new PointerEvent('pointerdown', { pointerId: 1, bubbles: true, clientX: 40, clientY: 700 });
+            const end = performance.now() + 300;
+            let time = 0;
+            while (time < end) time = performance.now();
+            const { input } = game;
+            game.input = (kind, x, y, time) => resolve(game.now - time);
+            requestAnimationFrame(() => {
+              document.getElementById('c').dispatchEvent(press);
+              game.input = input;
+            });
+          });
+        }),
+    );
+    ok('a press from before a hitch is judged close to its end', ago >= 0 && ago < 0.06);
   }
 
   // The game once froze when the fuse ran out in the sorting task. Then a picture is broken on purpose:
@@ -510,7 +532,7 @@ async function check(name) {
     demoCorner(667, 375, 'en-US'),
     demoCorner(667, 375, 'ko-KR'),
   ]);
-  await browser.close();
+  await closeBrowser(browser);
 }
 
 try {
@@ -519,4 +541,4 @@ try {
   stop();
 }
 console.log(`${passed} passed, ${failed} failed in ${names.join(', ')}`);
-process.exitCode = failed ? 1 : 0;
+process.exit(failed ? 1 : 0);

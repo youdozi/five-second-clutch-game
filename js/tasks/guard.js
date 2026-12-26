@@ -1,3 +1,4 @@
+import { trailOf } from '../core/controls.js';
 import { CX, clamp, lerp, outBack, wrap } from '../core/math.js';
 import { shuffle } from '../core/random.js';
 import { GOLD, INK, WHITE, drawAt, circle, ellipse, line, polygon, shadow, star } from '../draw/brush.js';
@@ -53,6 +54,7 @@ function guard(game) {
     }
   }
   const START_FAR = 640;
+  const turns = trailOf();
   const task = {
     timed: true,
     fixedLimit: list[count - 1].d + fly + 0.05,
@@ -66,21 +68,23 @@ function guard(game) {
     count: 0,
     cameraTarget: [HERO_X, HERO_Y],
     r(p, t) {
-      return START_FAR - ((t - p.d) / fly) * (START_FAR - 58);
+      return Math.max(58, START_FAR - ((t - p.d) / fly) * (START_FAR - 58));
     },
 
-    aim(x, y) {
+    aim(x, y, time) {
       if (Math.hypot(x - HERO_X, y - HERO_Y) > 20) {
-        task.a = Math.atan2(y - HERO_Y, x - HERO_X);
+        const a = Math.atan2(y - HERO_Y, x - HERO_X);
+        turns.put(time, a, task.a);
+        task.a = a;
       }
     },
 
-    move(x, y) {
-      task.aim(x, y);
+    move(x, y, time) {
+      task.aim(x, y, time);
     },
 
-    down(x, y) {
-      task.aim(x, y);
+    down(x, y, time) {
+      task.aim(x, y, time);
     },
 
     cursor() {
@@ -119,13 +123,25 @@ function guard(game) {
       if (game.result || time < 0) return;
       for (const item of list) {
         if (item.done || time < item.d) continue;
-        const r = task.r(item, time);
-        const d = Math.abs(wrap(item.a - task.a));
+        const now = task.r(item, time);
         // after a slow frame it may have flown past the shield since the last look
-        const before = item.r ?? START_FAR;
-        const atShield = r < SHIELD_REACH + 26 && (r > SHIELD_REACH - 34 || before >= SHIELD_REACH + 26);
+        const atShield = (r, before = START_FAR) =>
+          r < SHIELD_REACH + 26 && (r > SHIELD_REACH - 34 || before >= SHIELD_REACH + 26);
+        const blocked = !item.gift && atShield(now, item.now) && Math.abs(wrap(item.a - task.a)) < half;
+        // a tomato is stopped at once; what goes wrong waits for a touch that is still on its way
+        let settled = time - game.wait;
+        if (game.wait && !item.gift) {
+          // not later than the last moment at the shield
+          const passes = item.d + ((START_FAR - SHIELD_REACH + 33) / (START_FAR - 58)) * fly;
+          if ((item.r ?? START_FAR) > SHIELD_REACH - 32) settled = Math.min(settled, passes);
+        }
+        const r = blocked ? now : task.r(item, settled);
+        const turned = blocked || !game.wait ? task.a : turns.at(settled, task.a);
+        const d = Math.abs(wrap(item.a - turned));
+        const stopped = blocked || (atShield(r, item.r) && d < half);
+        item.now = now;
         item.r = r;
-        if (atShield && d < half) {
+        if (stopped) {
           item.done = game.wall;
           item.hit = 1;
           const x = HERO_X + Math.cos(item.a) * SHIELD_REACH;

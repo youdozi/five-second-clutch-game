@@ -99,7 +99,7 @@ function bossBeam(game) {
     },
 
     move(x, y, time, lastX, lastY) {
-      task.x = clamp(x, 90, 1190);
+      beams.walk(task, x, time);
       task.lastX = x;
       task.lastY = y;
       if (
@@ -114,7 +114,7 @@ function bossBeam(game) {
     },
 
     down(x, y, time) {
-      task.x = clamp(x, 90, 1190);
+      beams.walk(task, x, time);
       task.lastX = x;
       task.lastY = y;
       if (task.state === 'cut' && task.near(x, y)) {
@@ -142,7 +142,7 @@ function bossBeam(game) {
           game.shake(0.45);
         }
       } else if (task.state === 'fire') {
-        if (e < 0.16 && beams.hit(task.x, task.safe)) {
+        if (beams.hit(task, e, time)) {
           game.sound.boom();
           game.effects.boom(task.x, 540);
           return game.fail('beam', ['빨간 칸에 있었어요. 초록 칸이 안전해요!', 'You stood on red. Green is safe!']);

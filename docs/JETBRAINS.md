@@ -83,7 +83,9 @@ Junie's review and one of its tests had pointed at this. The *Unit tests* config
 | The half heart runs out | 2.687                 |
 | The press               | 2.707                 |
 
-So the press is judged at its own moment, 0.020 s too late for the half heart, although the picture still showed it. That is the intended rule: the result no longer depends on how fast the computer draws. Before the fix the same press would have earned the half heart.
+So the press is judged at its own moment, 0.020 s too late for the half heart, although the picture still showed it. Before the fix the same press would have earned the half heart.
+
+That is the rule for a mouse press: its own moment counts, not the last picture. A touch can be judged up to 0.035 s later, because a browser may hand it over only after a later picture. On a computer that draws fewer than 60 pictures a second a touch made in time counts no worse than at 60; [METHODOLOGY.md](METHODOLOGY.md) says how that was checked.
 
 After this stop the debugger could no longer read values from the other test processes, so the session was stopped there.
 

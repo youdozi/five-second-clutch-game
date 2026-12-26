@@ -2,7 +2,7 @@
 // usage: node checks/pictures.mjs <folder> [en|ko] [key,key,...]
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { openBrowser, serveGame, stepFor } from './lib/open.mjs';
+import { closeBrowser, openBrowser, serveGame, stepFor } from './lib/open.mjs';
 import { BOSSES } from '../js/bosses/index.js';
 import { KEYS } from '../js/core/plan.js';
 import { TASKS } from '../js/tasks/index.js';
@@ -82,5 +82,5 @@ for (let i = 0; i < wanted.length; i += ROWS) {
   groups.push(wanted.slice(i, i + ROWS));
 }
 await Promise.all(groups.map(sheet));
-await browser.close();
+await closeBrowser(browser);
 stop();

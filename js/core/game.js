@@ -22,9 +22,15 @@ const TIGHTER = [0.95, 0.8, 0.62, 0.5, 0.42];
 const AT_LEAST = [1.4, 1.05, 0.96, 0.92, 0.88];
 // a boss walks on for this long before his cue
 const ENTRANCE = 0.95;
-// The browser may hand over a touch only after a later picture. At 60 pictures a second that takes up to this long, and the
-// press is judged at that picture. On a slower computer it takes longer: there the press is dated back to the same delay.
+// The browser may hand over a touch only after a later picture. At 60 pictures a second it is one or two pictures late, never
+// more than HEARD_LATE, and is judged at the last picture. A slower computer takes longer: there the touch is dated back to
+// ONE_PICTURE after its own moment.
 const HEARD_LATE = 0.035;
+const ONE_PICTURE = 0.016;
+// a computer is slow when a picture takes longer than this; a touch can then be this many pictures on its way
+const SLOW_PICTURE = 0.018;
+const ON_ITS_WAY = 2.5;
+const LONGEST_WAIT = 0.2;
 
 const NO_STORE = { get: () => null, set() {} };
 const NO_SOUND = new Proxy({}, { get: () => () => {} });
@@ -67,6 +73,8 @@ export function createGame({
     fresh: true,
   };
   const pointer = { x: 640, y: 420, down: false, contact: false, touch: false };
+  // how long a picture takes at present; one slow picture is remembered for a moment
+  let pictureTime = 0;
   const board = createBoard(store);
   const show = createShow();
   const effects = createEffects(game, show, chance, headless);
@@ -103,6 +111,14 @@ export function createGame({
     },
     result: null,
     gag: 0,
+
+    // How long a touch that was made in time may still be on its way. For so long the rules put off whatever such a touch
+    // could prevent. With a mouse, and at 60 pictures a second, nothing is put off.
+    get wait() {
+      return pointer.touch && pictureTime > SLOW_PICTURE ? Math.min(pictureTime * ON_ITS_WAY, LONGEST_WAIT) : 0;
+    },
+    // how far the game has gone on since the touch that is being judged
+    late: 0,
 
     // the right move during the cue starts the clock at once
     begin() {
@@ -269,6 +285,7 @@ export function createGame({
       run.entrance +
       (!host.firstTime ? 0.5 : before > 1 ? 0.45 + reading * 0.55 : 0.7 + reading + (run.index < 1 ? 0.35 : 0));
     run.time = -run.cueLength;
+    run.overtime = 0;
     run.acted = false;
     run.sinceAction = 0;
     run.phraseKey = '';
@@ -755,12 +772,35 @@ export function createGame({
     if (run.phase !== 'live' || !run.task) return;
     const task = run.task;
     const since = now - game.now;
-    const shift = since < 0 ? clamp(since + HEARD_LATE, -0.15, 0) : Math.min(since, 0.05);
-    const t = show.hold > 0 || run.time < 0 ? run.time : Math.max(0, run.time + shift);
+    const last = run.time + run.overtime;
+    let t = last;
+    let made = last;
+    const standing = show.hold > 0;
+    if (run.time >= 0 && since < 0 && host.wait) {
+      made = Math.max(0, last + since);
+      t = standing ? last : Math.min(last, made + ONE_PICTURE);
+    } else if (run.time >= 0 && !standing) {
+      const shift = since < 0 ? clamp(since + HEARD_LATE, -0.15, 0) : Math.min(since, 0.05);
+      t = made = Math.max(0, last + shift);
+    }
     // the press is judged at its own moment, and so is the fuse
-    burnFuse(t);
+    burnFuse(made);
     if (host.result) return;
-    if (down) {
+    if (!host.wait || t >= run.time) return play(task, kind, x, y, t, px, py);
+    // the points, too, are those of that moment
+    const shown = run.time;
+    host.late = shown - t;
+    run.time = t;
+    play(task, kind, x, y, t, px, py);
+    host.late = 0;
+    if (!host.result) {
+      run.time = shown;
+    }
+  }
+
+  function play(task, kind, x, y, t, px, py) {
+    const { run } = game;
+    if (kind === 'down') {
       run.acted = true;
       run.sinceAction = 0;
       if (task.down) {
@@ -813,6 +853,7 @@ export function createGame({
   function step(now) {
     const dt = Math.max(0, now - game.now);
     game.now = now;
+    pictureTime = Math.max(dt, pictureTime * 0.9);
     game.wall += dt;
     game.modeTime += dt;
     const h = Math.min(show.hold, dt);
@@ -844,12 +885,17 @@ export function createGame({
       run.sinceWords += dt;
       run.sinceAction += dt;
       const task = run.task;
+      const { wait } = host;
+      // The time is up, but a touch made before that may still arrive: until then the picture stands still.
+      const over = wait && !task.timeout ? Math.max(0, run.time - task.limit) : 0;
+      run.time -= over;
+      run.overtime += over;
       if (run.entrance && t0 < -run.cueLength + 0.42 && run.time >= -run.cueLength + 0.42) {
         show.shake = 1;
         host.sound.boom();
       }
       if (task.update) {
-        task.update(run.time, sd);
+        task.update(run.time, sd - over);
       }
       const q = task.phrase && task.phrase();
       if (q && q.kind !== run.phraseKey) {
@@ -860,13 +906,13 @@ export function createGame({
         run.sinceAction = 0;
         run.acted = false;
       }
-      burnFuse(run.time);
+      burnFuse(run.time + run.overtime - wait);
       if (run.burnt) {
         run.sinceBurnt += dt;
       }
       if (!host.result && !task.timed) {
         const left = (task.limit - run.time) / task.limit;
-        if (left < 0.4) {
+        if (left < 0.4 && !(wait && left < 0)) {
           const q = Math.floor((task.limit - run.time) * 4);
           if (q !== run.lastTick) {
             run.lastTick = q;
