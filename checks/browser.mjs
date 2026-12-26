@@ -264,9 +264,10 @@ async function check(name) {
     ok(`${locale}: and the held press has ended`, !back.held);
 
     await turn(false);
+    const again = await now();
     await page.click('#turn-skip');
     const stay = await now();
-    ok(`${locale}: who cannot turn plays on upright`, !(await asked()) && !stay.paused && stay.run === stopped.run);
+    ok(`${locale}: who cannot turn plays on upright`, !(await asked()) && !stay.paused && stay.run === again.run);
     ok(`${locale}: upright phone: no errors`, noErrors());
   }
 
